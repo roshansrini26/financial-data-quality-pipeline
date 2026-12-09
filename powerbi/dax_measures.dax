@@ -1,0 +1,55 @@
+// DAX measures for the Data Quality report
+// Create an empty table first (Home > Enter data > name it _Measures), then add each measure to it
+// (Modeling > New measure). Paste one measure at a time.
+
+// ---------- Record counts ----------
+
+Total Records =
+COUNTROWS ( FactQualityResults )
+
+Flagged Records =
+CALCULATE ( [Total Records], FactQualityResults[flag_any_issue] = TRUE () )
+
+Clean Records =
+[Total Records] - [Flagged Records]
+
+// Format as Percentage, 1 decimal
+Data Quality Score =
+DIVIDE ( [Clean Records], [Total Records] )
+
+// ---------- Issues ----------
+
+// +0 so checks with no issues (Uniqueness) still show as 0 instead of disappearing
+Issues Found =
+COUNTROWS ( IssuesLong ) + 0
+
+// Format as Percentage, 1 decimal
+Share of Issues =
+DIVIDE ( [Issues Found], CALCULATE ( [Issues Found], ALL ( DimCheck ) ) )
+
+Avg Issues per Flagged Record =
+DIVIDE ( [Issues Found], [Flagged Records] )
+
+// ---------- Companies ----------
+
+Companies Checked =
+DISTINCTCOUNT ( FactQualityResults[providerkey] )
+
+Companies Affected =
+CALCULATE (
+    DISTINCTCOUNT ( FactQualityResults[providerkey] ),
+    FactQualityResults[flag_any_issue] = TRUE ()
+)
+
+// ---------- Revenue on clean data only ----------
+
+Clean Revenue =
+CALCULATE ( SUM ( FactQualityResults[revenue] ), FactQualityResults[flag_any_issue] = FALSE () )
+
+// Revenue is reported in different currencies (GBP, INR, EUR, ...).
+// Adding them up would be meaningless, so this returns a value only when one currency is in context.
+Clean Revenue (Single Currency) =
+IF ( HASONEVALUE ( FactQualityResults[currency] ), [Clean Revenue] )
+
+Records Excluded From Revenue =
+[Flagged Records]

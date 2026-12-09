@@ -1,0 +1,385 @@
+{
+  "name": "Data Quality Checks - Weekly Run",
+  "nodes": [
+    {
+      "id": "ee591740-f67e-4b2c-bf46-e3e3af477a34",
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "de18b1b3-46f2-45c2-926b-518124369494",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2f839357-c46b-4ea1-a793-64fa2b51835b",
+      "name": "Run Quality Checks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        110
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "method": "POST",
+        "url": "http://qc-api:8000/run-checks",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"input_file\": \"CaseStudy_Quality_sample25.xlsx\",\n  \"output_file\": \"output_CaseStudy.xlsx\"\n}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "ca2bde5f-9a44-4d89-84a4-64fb625acf32",
+      "name": "Prepare Run Log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        -100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c591eca2-ad4e-4899-b642-a4e38fb29db3",
+              "name": "run_at",
+              "value": "={{ $json.run_at }}",
+              "type": "string"
+            },
+            {
+              "id": "c34b6d5a-06d1-48ca-aaaa-89de52d146cc",
+              "name": "input_file",
+              "value": "={{ $json.input_file }}",
+              "type": "string"
+            },
+            {
+              "id": "ac5036ef-5101-4157-b8d4-cae3f13d84c3",
+              "name": "total_records",
+              "value": "={{ $json.total_records }}",
+              "type": "number"
+            },
+            {
+              "id": "2f47be21-792b-4e20-8d25-5e024da9548d",
+              "name": "flagged_records",
+              "value": "={{ $json.flagged_records }}",
+              "type": "number"
+            },
+            {
+              "id": "57f8f8bb-8a99-43b3-8e1c-4f02d9ac758e",
+              "name": "quality_score_pct",
+              "value": "={{ $json.quality_score_pct }}",
+              "type": "number"
+            },
+            {
+              "id": "5574dde8-42e8-4d72-8011-127c7c80618d",
+              "name": "issues_found",
+              "value": "={{ $json.issues_found }}",
+              "type": "number"
+            },
+            {
+              "id": "0e3fd626-cc61-4354-8140-e29bd0e42cd0",
+              "name": "companies_affected",
+              "value": "={{ $json.companies_affected }}",
+              "type": "number"
+            },
+            {
+              "id": "1e217bcf-b500-4790-891c-43ce9b633acb",
+              "name": "completeness",
+              "value": "={{ $json.issues_by_check['Completeness'] }}",
+              "type": "number"
+            },
+            {
+              "id": "d59b1107-dacc-4409-930c-e16e8dd859a5",
+              "name": "consistency",
+              "value": "={{ $json.issues_by_check['Consistency'] }}",
+              "type": "number"
+            },
+            {
+              "id": "9ef74f51-d0db-4ae4-85d3-e2be8420ba64",
+              "name": "plausibility",
+              "value": "={{ $json.issues_by_check['Plausibility'] }}",
+              "type": "number"
+            },
+            {
+              "id": "fe73f3bc-4c46-4e3a-898c-4820d866cf7c",
+              "name": "uniqueness",
+              "value": "={{ $json.issues_by_check['Uniqueness'] }}",
+              "type": "number"
+            },
+            {
+              "id": "a862a10e-36c0-4c57-8bb7-430dba3828e2",
+              "name": "business_rules",
+              "value": "={{ $json.issues_by_check['Business rules'] }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4c9dc1dc-952b-402b-9875-67c3164a4d39",
+      "name": "Append to Run Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        -100
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Run log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c0a19dd4-9e46-448f-9133-87aef357d65c",
+      "name": "Any Records Flagged?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        520,
+        110
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "a312381e-00c3-4895-9e96-ea082285a482",
+              "leftValue": "={{ $json.flagged_records }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "79af5d90-4cd3-40fd-8fa1-d05ffe254b22",
+      "name": "One Item per Flagged Record",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        780,
+        100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "flagged_rows",
+        "options": {}
+      }
+    },
+    {
+      "id": "2c5f1295-0543-4e5e-b83b-313944d1e295",
+      "name": "Append to Review Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        100
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Review",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6bc876e2-4cd7-4614-a7ba-804f0cbab297",
+      "name": "Build Summary Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        330
+      ],
+      "parameters": {
+        "jsCode": "// Code for the n8n node \"Build Summary Email\" (also embedded in quality_checks_workflow.json).\n// Input: the JSON returned by POST /run-checks. Output: one item with { subject, html }.\n\nconst r = $input.first().json;\n\nconst esc = (s) =>\n  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst checkRows = Object.entries(r.issues_by_check)\n  .map(([name, n]) => `<tr><td>${esc(name)}</td><td style=\"text-align:right\">${n}</td></tr>`)\n  .join('');\n\n// Companies with the most flagged records\nconst perCompany = {};\nfor (const row of r.flagged_rows) {\n  const name = row.company || `Unknown (${row.providerkey})`;\n  perCompany[name] = (perCompany[name] || 0) + 1;\n}\nconst topCompanies = Object.entries(perCompany)\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 5)\n  .map(([name, n]) => `<li>${esc(name)}: ${n} flagged record(s)</li>`)\n  .join('');\n\nconst subject = r.flagged_records > 0\n  ? `Data quality check: ${r.flagged_records} of ${r.total_records} records flagged (${r.quality_score_pct}% clean)`\n  : `Data quality check: all ${r.total_records} records passed`;\n\nconst html = `\n<p>Data quality run on <b>${esc(r.input_file)}</b> (${esc(r.run_at)}).</p>\n<p>\n  Records checked: <b>${r.total_records}</b><br>\n  Flagged for review: <b>${r.flagged_records}</b><br>\n  Data quality score: <b>${r.quality_score_pct}%</b><br>\n  Companies affected: <b>${r.companies_affected}</b> of ${r.companies_checked}\n</p>\n<table border=\"1\" cellpadding=\"4\" cellspacing=\"0\">\n  <tr><th>Check</th><th>Issues</th></tr>\n  ${checkRows}\n</table>\n${topCompanies ? `<p>Companies with the most flagged records:</p><ul>${topCompanies}</ul>` : ''}\n<p>Flagged records have been added to the \"Review\" tab of the review sheet.\nFull results: ${esc(r.output_file)}.</p>\n`;\n\nreturn [{ json: { subject, html } }];\n"
+      }
+    },
+    {
+      "id": "256c60a2-0c91-4b65-987b-242024940667",
+      "name": "Send Summary Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        330
+      ],
+      "parameters": {
+        "sendTo": "your.email@example.com",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Run Quality Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Run Quality Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Quality Checks": {
+      "main": [
+        [
+          {
+            "node": "Prepare Run Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Any Records Flagged?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Summary Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Run Log": {
+      "main": [
+        [
+          {
+            "node": "Append to Run Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Records Flagged?": {
+      "main": [
+        [
+          {
+            "node": "One Item per Flagged Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "One Item per Flagged Record": {
+      "main": [
+        [
+          {
+            "node": "Append to Review Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary Email": {
+      "main": [
+        [
+          {
+            "node": "Send Summary Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "pinData": {},
+  "active": false
+}
