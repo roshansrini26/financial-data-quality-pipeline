@@ -1,0 +1,31 @@
+# Starts the quality checks API and n8n together:  docker compose up -d --build
+#   API:  http://localhost:8000/docs
+#   n8n:  http://localhost:5678
+# Inside Docker, n8n reaches the API at http://qc-api:8000
+
+services:
+  qc-api:
+    build: .
+    container_name: qc-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./dataset:/app/dataset   # input and output Excel files stay in the repo's dataset folder
+    restart: unless-stopped
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Europe/Berlin
+      - TZ=Europe/Berlin
+    volumes:
+      - n8n_data:/home/node/.n8n   # keeps workflows and credentials between restarts
+    depends_on:
+      - qc-api
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
